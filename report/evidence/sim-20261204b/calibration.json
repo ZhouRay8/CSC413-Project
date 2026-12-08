@@ -1,0 +1,53 @@
+{
+  "training_regular_points": 3476266,
+  "logistic_coefficients": {
+    "intercept": -0.3445092451177245,
+    "wta": 0.19516277018667183,
+    "serve_prior": 0.8474762499221157,
+    "return_prior": -0.7684948402847002
+  },
+  "mean_fitted_serve_win": 0.5968176773584073,
+  "observed_serve_win": 0.596817677358407,
+  "players_in_match_with_20_serves": 48350,
+  "excess_rate_variance": 0.0037235345635588868,
+  "latent_serve_sd_logit": 0.255502628433046,
+  "intercept_shift_for_latent": 0.005909364472610314,
+  "conditions": {
+    "null": [
+      0.0,
+      0.0
+    ],
+    "prev_+0.025": [
+      0.025,
+      0.0
+    ],
+    "prev_+0.05": [
+      0.05,
+      0.0
+    ],
+    "prev_+0.10": [
+      0.1,
+      0.0
+    ],
+    "prev_+0.20": [
+      0.2,
+      0.0
+    ],
+    "prev_-0.10": [
+      -0.1,
+      0.0
+    ],
+    "form0.7_+0.10": [
+      0.1,
+      0.7
+    ],
+    "form0.7_+0.20": [
+      0.2,
+      0.7
+    ],
+    "form0.7_+0.40": [
+      0.4,
+      0.7
+    ]
+  }
+}

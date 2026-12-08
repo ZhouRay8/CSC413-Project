@@ -1,0 +1,19 @@
+\begin{tikzpicture}[
+  >=Stealth, font=\small,
+  block/.style={draw, rounded corners=2pt, line width=.55pt, minimum height=8mm, text width=43mm, align=center, inner sep=3pt},
+  seq/.style={block,fill=blue!7,draw=blue!45!black},
+  count/.style={block,fill=orange!10,draw=orange!55!black},
+  calc/.style={block,fill=gray!7,draw=gray!70!black}
+]
+\node[seq] (x) at (0,0) {Completed points $x_1,\ldots,x_t$\\[-1pt]server and winner};
+\node[count] (v) at (5.9,0) {Pre-point score and context,\\[-1pt]priors, smoothed counts};
+\node[seq] (h) at (0,-1.35) {Embed each point\\[-1pt]and update LSTM state $h_t$};
+\node[count] (g) at (5.9,-1.35) {Frozen Count MLP\\[-1pt]$g(v_t)$};
+\node[seq] (u) at (0,-2.70) {Select the next server's head\\[-1pt]and compute the residual};
+\node[calc,text width=67mm] (p) at (3,-4.05) {Add the residual to $g(v_t)$ and apply sigmoid\\[-1pt]$\hat p_{t+1}=P(\text{server wins point }t+1)$};
+\draw[->] (x) -- (h);
+\draw[->] (h) -- (u);
+\draw[->] (v) -- (g);
+\draw[->] (u.south) |- (p.west);
+\draw[->] (g.south) |- (p.east);
+\end{tikzpicture}

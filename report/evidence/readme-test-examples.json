@@ -1,0 +1,172 @@
+{
+  "model": "FrozenResidual LSTM, width 64, learning rate 0.003",
+  "displayed_seed": 0,
+  "seed_checkpoint_source": [
+    "grid-20261201-031605-recovery",
+    "grid-20261201-031605",
+    "grid-20261201-031605"
+  ],
+  "rule": "2016 and 2018 US Open ATP finals fixed before scoring; select earliest set with both outcomes, first correct and first error within that set, Djokovic serving at 30–30 and all three checkpoints on same side of 0.5.",
+  "examples": {
+    "archive_test": {
+      "data_file": "D:\\PycharmProjects\\413\\CSC413-Project\\data\\processed\\test.parquet",
+      "data_sha256": "ced18919b467d53429e8f6a63cabd4e3ce84228a1cf55b456ba02c44379f2382",
+      "year": 2016,
+      "tournament": "US Open",
+      "match_id": 17429,
+      "source_match_id": null,
+      "opening_evidence": "mcp:20160911-M-US_Open-F-Novak_Djokovic-Stan_Wawrinka | slam:2016-usopen-1701",
+      "raw_point_file": null,
+      "point_sequence_matches_raw": null,
+      "eligible_points": 8,
+      "pair": {
+        "success": {
+          "point_number_in_archive": 167,
+          "raw_source_point_number": null,
+          "set_number": 3,
+          "game_number_in_set": 4,
+          "sets_before": [
+            1,
+            1
+          ],
+          "games_before": [
+            0,
+            3
+          ],
+          "point_score_before": "30-30",
+          "previous_four": "RRSS",
+          "server": "Novak Djokovic",
+          "returner": "Stan Wawrinka",
+          "p_server_by_seed": {
+            "lstm": [
+              0.665526120205681,
+              0.6430561649404516,
+              0.664105992713933
+            ],
+            "count_mlp": [
+              0.6680206696286822,
+              0.6449771476187133,
+              0.6637476386515848
+            ]
+          },
+          "predicted_winner": "Novak Djokovic",
+          "actual_winner": "Novak Djokovic",
+          "lstm_correct": true
+        },
+        "failure": {
+          "point_number_in_archive": 153,
+          "raw_source_point_number": null,
+          "set_number": 3,
+          "game_number_in_set": 2,
+          "sets_before": [
+            1,
+            1
+          ],
+          "games_before": [
+            0,
+            1
+          ],
+          "point_score_before": "30-30",
+          "previous_four": "SSRR",
+          "server": "Novak Djokovic",
+          "returner": "Stan Wawrinka",
+          "p_server_by_seed": {
+            "lstm": [
+              0.6824779538680469,
+              0.6668267989067039,
+              0.688734996102432
+            ],
+            "count_mlp": [
+              0.6848617452645578,
+              0.6683829939519293,
+              0.6884390830508448
+            ]
+          },
+          "predicted_winner": "Novak Djokovic",
+          "actual_winner": "Stan Wawrinka",
+          "lstm_correct": false
+        }
+      }
+    },
+    "external_grand_slams": {
+      "data_file": "D:\\PycharmProjects\\413\\CSC413\\tmp\\sensitivity-results\\external-slams\\external.parquet",
+      "data_sha256": "986d648c38bbcc9fb8cfdb0b0d90d1bcc41560641013ab58dd012ef9dc8ce830",
+      "year": 2018,
+      "tournament": "US Open",
+      "match_id": 901187,
+      "source_match_id": "2018-usopen-1701",
+      "opening_evidence": null,
+      "raw_point_file": "D:\\PycharmProjects\\413\\CSC413\\tmp\\external-slam-9e4d468\\2018-usopen-points.csv",
+      "point_sequence_matches_raw": true,
+      "eligible_points": 8,
+      "pair": {
+        "success": {
+          "point_number_in_archive": 102,
+          "raw_source_point_number": 102,
+          "set_number": 2,
+          "game_number_in_set": 8,
+          "sets_before": [
+            1,
+            0
+          ],
+          "games_before": [
+            3,
+            4
+          ],
+          "point_score_before": "30-30",
+          "previous_four": "RSSR",
+          "server": "Novak Djokovic",
+          "returner": "Juan-Martin Del Potro",
+          "p_server_by_seed": {
+            "lstm": [
+              0.6858466600930183,
+              0.6802450523451028,
+              0.6941996200572941
+            ],
+            "count_mlp": [
+              0.6882294018775885,
+              0.6818539953858497,
+              0.6938924644695486
+            ]
+          },
+          "predicted_winner": "Novak Djokovic",
+          "actual_winner": "Novak Djokovic",
+          "lstm_correct": true
+        },
+        "failure": {
+          "point_number_in_archive": 90,
+          "raw_source_point_number": 90,
+          "set_number": 2,
+          "game_number_in_set": 6,
+          "sets_before": [
+            1,
+            0
+          ],
+          "games_before": [
+            3,
+            2
+          ],
+          "point_score_before": "30-30",
+          "previous_four": "RSSR",
+          "server": "Novak Djokovic",
+          "returner": "Juan-Martin Del Potro",
+          "p_server_by_seed": {
+            "lstm": [
+              0.7084028251147172,
+              0.7024655174108468,
+              0.7157456957973927
+            ],
+            "count_mlp": [
+              0.7106868867877952,
+              0.7040086315048683,
+              0.7154518449226209
+            ]
+          },
+          "predicted_winner": "Novak Djokovic",
+          "actual_winner": "Juan-Martin Del Potro",
+          "lstm_correct": false
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,274 @@
+\begin{abstract}
+Point-based tennis forecasts often assume fixed serve-win probabilities and independent points.
+We ask whether point history improves next-point forecasts beyond score and player records, informing live prediction and coaching.
+We analyze 32{,}115 professional singles records from 2012--2017 with 4.76 million points; score reconstruction requires reversing the documented first-server assignment in 50.1\% of records.
+Exploratory data analysis (EDA) finds an approximately two-percentage-point gap after winning versus losing the previous point, but estimates are non-positive at the three tied scores examined.
+We propose a long short-term memory (LSTM) residual correction to an order-free count model, with history weights selected by the next server.
+We will compare it with no-history logistic regression (LR) and a multilayer perceptron (MLP), and with linear and nonlinear count controls.
+Evaluation will use log loss and calibration on later non-tiebreak points and the 30--30 subset, with match-level bootstrap intervals.
+We assume familiarity with recurrent networks and probabilistic prediction, but no prior knowledge of tennis.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Live tennis forecasts support broadcast graphics, betting and coaching.
+Classical \emph{point-based} models combine serve-win probabilities with an independent and identically distributed (iid) assumption to calculate game, set or match probabilities~\citep{barnett2005combining,ingram2019bayesian}.
+Players describe winning runs as ``momentum''; prior studies examine dependence and performance after breaks~\citep{klaassen2001points,meier2020momentum}.
+Useful history could reveal changes missed by these forecasts; negligible gains beyond score and player records would favor simpler models.
+We ask: \emph{does point history improve next-point prediction on later matches, beyond the current score and historical player rates?}
+
+\textbf{Task.}
+A match has $T$ points.
+Our task is to predict point $t{+}1$ before its first serve.
+A server has up to two serve attempts per point; prediction before the first attempt excludes information about whether it succeeds.
+The inputs are (i)~completed points $x_1,\dots,x_t$, each recording the server and winner; (ii)~the current score $s_{t+1}$; and (iii)~the server's prior serve-win rate and returner's prior return-win rate, $z$.
+The models will use no information from the target point.
+The output $\hat p_{t+1}\in(0,1)$ is the server's win probability; the observed target is $y_{t+1}\in\{0,1\}$.
+Tiebreak points (2.6\%) will enter the history but not the loss because their scoring differs.
+For example, Berdych served point 13 against Haas in the 2012 Halle quarterfinal at 0--0 sets, 1--1 games and 30--30. The inputs are the 12 completed points, that score and prior rates; an illustrative prediction is $\hat p_{13}=0.62$, while the recorded target is $y_{13}=0$.
+
+\textbf{Why deep learning.}
+Matches have 54 to 499 points (Section~\ref{sec:data}); predictions use prefixes of length $t\in\{0,\dots,T-1\}$, starting with an empty history.
+Any dependence could span points, games or sets.
+A recurrent neural network (RNN) updates a learned history summary $h_t$ after each point.
+The LSTM~\citep{hochreiter1997lstm} uses gates to help preserve information and gradients over long sequences~\citep{pascanu2013difficulty}.
+
+\textbf{Contributions.}
+We provide a score-consistent decoding and same-score EDA, and propose five next-point models comparing ordered history with current-state and count summaries through chronological evaluation and confidence intervals.
+History may reveal a match-specific serve rate even under conditional independence, while order effects may reflect fatigue or tactics.
+Any gain is relative to these controls and does not identify psychological momentum; a null result would not establish that points are iid.
+
+\section{Background and related work}
+\label{sec:related}
+
+\textbf{Tennis scoring.}
+Players alternate serve between regular \emph{games}. Scores are called 0, 15, 30 and 40; winning requires at least four points and a two-point lead.
+At \emph{deuce} (40--40), a player gains \emph{advantage} by winning a point, then wins the game by winning the next.
+The same remaining win-by-two rule applies at 30--30, without implying equal empirical win rates.
+A \emph{game point} allows the server to win the game; a \emph{break point} allows the returner to do so. A server winning a game achieves a \emph{hold}.
+A set requires at least six games and a two-game lead, unless decided by a tiebreak. Most sets use a tiebreak at 6--6, played to at least seven points with a two-point lead. Its first server serves once, followed by alternating pairs of serves.
+Matches use best-of-three or best-of-five formats. Men's Grand Slam main draws use five-set formats, while qualifying rounds and team ties have exceptions~\citep{wimbledon2019compendium,tennisaustralia2016davis}. We will encode verified pre-match formats, with an unknown category where metadata is insufficient.
+ATP and WTA stand for the Association of Tennis Professionals and Women's Tennis Association, respectively; we use these labels for the men's and women's source records.
+
+\textbf{Point-based models and the iid assumption.}
+\citet{barnett2005combining} combine serve and return statistics into matchup-specific point probabilities and propagate them through tennis scoring to forecast matches.
+\citet{ingram2019bayesian} models serve-point log-odds as server skill minus returner skill using a Bayesian hierarchy. Our prior-rate features follow this formulation.
+\citet{kovalchik2016goat} compares eleven pre-match models and reports 10--20 percentage points lower match-winner accuracy when the highest-ranked player is outside the top 30.
+\citet{kovalchik2019dynamic} update pre-match serve expectations using in-match results through empirical Bayes, motivating our count control.
+
+\textbf{Tests of dependence.}
+\citet{klaassen2001points} analyze almost 90{,}000 Wimbledon points (1992--1995) with a dynamic binary panel model. Previous wins increase win probability, while servers win fewer important points, especially weaker players; overall deviations from iid are small.
+\citet{meier2020momentum} use interruptions in 141 men's Grand Slam matches to distinguish psychological from strategic momentum after breaks.
+We instead evaluate next-point forecasts on later matches from both tours.
+
+\textbf{Machine learning for point and live prediction.}
+\citet{lerner2019deeptennis} combine point sequences and pre-match probabilities in an LSTM to forecast match winners in a CS230 project report.
+\citet{illum2025points} predict points in 709 men's Grand Slam matches using accumulated statistics and first- versus second-serve information, so their results are not directly comparable to prediction before the first serve.
+\citet{xie2026live} predict live \emph{match winners} with Markov models and gradient boosting; \citet{yan2024momentum} use random forests and an LSTM to predict a constructed momentum score.
+For our next-point task, all models will receive the same current-state features.
+
+\begin{table}[t]
+  \caption{Processed data, including two default records. Dates follow the source. ``Points'' includes all points; ``Targets'' excludes tiebreaks; ``30--30'' counts targets at that score.}
+  \label{tab:data}
+  \centering
+  \small
+  \begin{tabular}{llrrrr}
+    \toprule
+    Split & Dates & Records & Points & Targets & 30--30 \\
+    \midrule
+    Train      & Jun 2012 -- Dec 2015 & 24{,}175 & 3{,}568{,}655 & 3{,}476{,}266 & 181{,}039 \\
+    Validation & Jan 2016 -- Jun 2016 &  4{,}330 &   650{,}079   &   633{,}313   &  33{,}357 \\
+    Test       & Jul 2016 -- Feb 2017 &  3{,}610 &   541{,}564   &   527{,}453   &  27{,}338 \\
+    \midrule
+    Total      &                      & 32{,}115 & 4{,}760{,}298 & 4{,}637{,}032 & 241{,}734 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig_eda.pdf}
+  \caption{Full-corpus EDA, including validation and test labels. ATP is blue, WTA orange. (a)~Match lengths, including the full tail (medians 144/132, maximum 499). (b)~Server win rates by game score. (c)~Win-rate gaps after winning versus losing the previous point, pooled over scores and at fixed scores; first deuce is 3--3. Bars show separate 95\% intervals from 1{,}000 whole-match bootstrap resamples. These descriptive comparisons do not identify a causal momentum effect.}
+  \label{fig:eda}
+\end{figure}
+
+\section{Data}
+\label{sec:data}
+
+\textbf{Data source and preprocessing.}
+We use the ATP and WTA singles point-by-point files from TennisVisuals~\citep{tennisvisuals_data}.
+The 33{,}063 records span 15 June 2012 to 7 February 2017.
+Each row describes one match: its date, tournament and draw, surface, players, recorded score and encoded point sequence.
+The source README credits Sackmann for the point-coding format~\citep{sackmann_pbp}: \texttt{S}/\texttt{R} mean server/returner won; \texttt{;} ends a game, \texttt{.} a set, and \texttt{/} marks tiebreak service changes.
+A project repository will be provided with the final report.
+
+We clean and decode the records with pandas and NumPy in four steps:
+\begin{enumerate}[leftmargin=*,itemsep=0pt,topsep=2pt]
+  \item Remove 44 duplicates with identical dates, ordered player names and point strings, then 904 records marked \texttt{RET} (retirement during play), leaving 32{,}115.
+  \item Decode each point's server, winner and preceding score, check final point totals in each game and reconstruct set scores. The decoder allows long advantage sets and continues beyond two sets won. All retained records pass the game-total check.
+  \item Test both initial-server assignments. Each record matches its recorded set scores under one assignment; 16{,}093 (50.1\%) require the second-listed player to serve first. This checks internal consistency without independently verifying every first server or identity.
+  \item Map surface labels \texttt{Davis} and \texttt{Fed}, which denote team competitions rather than court types, to an unknown-surface category (629 records).
+\end{enumerate}
+
+\textbf{Data quality and coverage.}
+Excluding \texttt{RET} records does not guarantee that every retained match ended normally.
+Two retained records end in defaults (administrative match endings) despite blank status fields~\citep{atp2023queensresults,wta2013washingtondraw}.
+The record for the London final lists David Hopkins where official results name David Nalbandian~\citep{atp2023queensresults}.
+We use the 2{,}436 distinct source names as player identifiers, without independent verification of every identity.
+Qualifying matches, which determine places in a tournament's main draw, account for 31.9\% of records.
+Among player appearances, 4.7\% in training and 1.6\% in testing have no prior serve history.
+Identity, exceptional-ending and result-availability checks will precede training.
+
+
+
+\textbf{Prior rates and planned smoothing.}
+Our historical serve-win rates use strictly earlier source dates, including earlier validation and test dates; matches on the current date are excluded.
+For rolling testing, weights, hyperparameters and update rules will be frozen after validation; test loss will not guide tuning. Only completed earlier-date matches with results available at prediction time may update player totals and tour priors. Same-day matches are excluded; the current match updates history features while pre-match rates $z$ stay fixed.
+For modeling, we will estimate return rates and smooth player rates as $r=(w+k\mu)/(n+k)$, where $w$ of $n$ earlier points were won.
+The tour mean $\mu$ will use earlier service points, with the complementary rate for return points; $k$ will be selected on validation data.
+We will settle the initial prior, availability checks and any burn-in period before training, and use rates in log-odds, $\log\frac{r}{1-r}$.
+
+\textbf{Exploratory findings.}
+The data contain 16{,}312 ATP and 15{,}803 WTA records; hard and clay courts account for 60\% and 28\%, respectively. Table~\ref{tab:data} summarizes the chronological splits.
+EDA includes all three splits and their labels, limiting confirmatory claims about the test period; further design exploration will use training data only.
+\begin{itemize}[leftmargin=*,itemsep=0pt,topsep=2pt]
+  \item \emph{Sequence length.} The median is 144 points for ATP and 132 for WTA; the maximum is 499. Five percent of ATP records exceed 252 points, motivating padding masks for variable lengths and gating and gradient clipping for long sequences.
+  \item \emph{Constant benchmark.} Servers win 63.2\% of ATP points and 55.8\% of WTA points. Predicting each tour's training-point win rate gives a validation log loss of 0.6715 including tiebreaks, or 0.6716 on non-tiebreak targets.
+  \item \emph{Score matters.} Among servers with at least 500 prior serve points, we group points into quintiles of raw prior serve-win rate. The point-weighted gaps after winning versus losing the previous point of the same game are 1.88 percentage points for ATP and 1.52 for WTA. Across all same-game points, the unadjusted gaps are 2.27 and 1.75 points; at 30--30, they are $-0.49$ and $-0.69$ points, respectively (Figure~\ref{fig:eda}c). Positive unadjusted gaps therefore do not establish predictive value beyond score.
+\end{itemize}
+There are 241{,}734 targets at 30--30, with server win rates of 62.9\% for ATP and 56.0\% for WTA.
+At this score each side has won two points within the game, but their order can differ.
+Under a fixed-probability iid model, paths with these counts are exchangeable even when fixed player strengths differ.
+We will evaluate this subset separately, retaining set scores, game scores and player features.
+
+\section{Model architecture and experiment plan}
+\label{sec:model}
+
+We will implement the LSTM (Figure~\ref{fig:arch}) and its baselines in PyTorch~\citep{paszke2019pytorch}.
+
+\begin{figure}[t]
+  \centering
+  \input{fig_arch.tex}
+  \caption{Proposed residual architecture. A fitted count MLP supplies the frozen logit $g(v_t)$. The next server selects the LSTM history weights; adding their residual and applying a sigmoid gives the prediction. Grey predictions use the corresponding features at each step. The dashed boxes summarize the separately trained controls.}
+  \label{fig:arch}
+\end{figure}
+
+\textbf{Inputs.}
+After reviewing the player identities, we will label the first server A and the other player B.
+Each point belongs to one of four server/winner categories, represented by $x_k\in\{0,1\}^4$ and embedded as $e_k=Ex_k$, where $E\in\mathbb{R}^{8\times4}$.
+The score vector $s_{t+1}$ will contain point scores (0, 15, 30, 40, advantage), games, sets, tour, draw type, surface, next server and pre-match format (best of three, best of five or unknown).
+To accommodate long sets, game counts will use categories 0--6 and 7+, together with the game lead.
+Categorical fields will be one-hot encoded; scores use the next server/returner perspective, and the numerical game lead is server games minus returner games.
+Unknown surfaces will have their own category.
+The player vector $z$ will contain the server's prior serve-win rate and returner's prior return-win rate in log-odds.
+The final match score, match winner and eventual number of sets will never be model inputs.
+
+\textbf{Forward pass.}
+Starting from $h_0=c_0=\mathbf{0}$, the LSTM updates a hidden state $h_k\in\mathbb{R}^{64}$ and a memory cell $c_k\in\mathbb{R}^{64}$ after each point:
+\begin{equation}
+  \begin{aligned}
+  a_k &= \sigma(W_a e_k + U_a h_{k-1} + b_a)\ \ \text{for } a\in\{i,f,o\}, &\quad g_k &= \tanh(W_g e_k + U_g h_{k-1} + b_g),\\
+  c_k &= f_k \odot c_{k-1} + i_k \odot g_k, & h_k &= o_k \odot \tanh(c_k),
+  \end{aligned}
+\end{equation}
+where $i_k$, $f_k$ and $o_k$ are the input, forget and output gates, $g_k$ is the candidate memory, $\sigma$ is the logistic sigmoid and $\odot$ is element-wise multiplication.
+Let $d_{t+1}=1$ when A serves next, and 0 otherwise.
+Let $g(v_t)$ be the fitted count MLP's logit, defined below and frozen during LSTM training. The next server selects the residual weights:
+\begin{equation}
+  \begin{aligned}
+  u_{t+1}&=d_{t+1}w_h^A+(1-d_{t+1})w_h^B,\\
+  \hat p_{t+1}&=\sigma\!\left(g(v_t)+u_{t+1}^{\top}h_t\right).
+  \end{aligned}
+  \label{eq:head}
+\end{equation}
+Zero residual weights recover the fitted count model exactly; nonzero weights allow server-specific history corrections.
+We will apply dropout 0.2 to $h_t$.
+
+With teacher forcing, one pass through a match predicts each step; tiebreak points update history but are excluded from the loss.
+The default 64-dimensional recurrent branch has about 19{,}000 trainable parameters. A frozen count MLP of input dimension $D$ and width $H_g$ adds $H_g(D+2)+1$ parameters.
+
+\textbf{Baselines and control.}
+The no-history controls are LR and an MLP on $[s_{t+1};z]$.
+The no-history and count MLPs will each have one ReLU hidden layer and a linear output followed by a sigmoid.
+Let $n_t=(n_{AA},n_{AB},n_{BA},n_{BB})$ count completed points by server and winner.
+For next server $S$ and returner $R$, we reorder these counts as $\tilde n_t=(n_{SS},n_{SR},n_{RS},n_{RR})$:
+$n_t$ if A serves next, and $(n_{BB},n_{BA},n_{AB},n_{AA})$ otherwise.
+We will also include a smoothed estimate of the server's win rate within the current match,
+$q_t=(n_{SS}+\lambda r_S)/(n_{SS}+n_{SR}+\lambda)$,
+where $r_S$ is the next server's prior serve-win probability and $\lambda>0$ is selected on validation data.
+For empty history, $q_0=r_S$.
+Both count models use $v_t=[\log(1+\tilde n_t);\operatorname{logit}q_t;s_{t+1};z]$:
+one uses LR, while the other is the joint MLP with logit $g(v_t)$,
+\begin{equation}
+  \hat p_{t+1}^{\mathrm{count}}=\sigma\!\left(g(v_t)\right).
+\end{equation}
+Neither count model receives point order; the joint MLP allows interactions between counts, score and prior rates.
+All models will use the same targets, current-state features and information cutoffs.
+Points will retain their original chronological order.
+
+\textbf{Training.}
+We will minimize the binary cross-entropy (log loss) averaged over all target points, $\mathcal{L}=-\frac{1}{N}\sum_{m}\sum_{t}\big[y^{(m)}_{t}\log\hat p^{(m)}_{t}+(1-y^{(m)}_{t})\log(1-\hat p^{(m)}_{t})\big]$, where $m$ indexes matches, $t$ ranges over targets and $N$ is the number of targets.
+Batches will contain 32 matches padded to the longest one, with padded steps and tiebreak points masked out of the loss.
+We will use Adam~\citep{kingma2015adam} with learning rate $10^{-3}$ and weight decay $10^{-5}$, clip gradient norms at 1.0, and stop early when the validation log loss has not improved for three epochs.
+We will tune the hidden size $\{32,64,128\}$, the learning rate $\{3\cdot10^{-4},10^{-3},3\cdot10^{-3}\}$ and the shrinkage pseudo-count on the validation set, and train the final configuration with three random seeds.
+MLP widths, regularization and $\lambda$ will also be chosen on validation data.
+For each seed, we will fit the count MLP on training data, select it by validation loss and freeze it, then train the LSTM branch with $w_h^A,w_h^B$ initialized to zero.
+A validation pilot will compare model differences with variation across seeds and uncertainty across matches.
+
+\textbf{Experiment plan.}
+Test log loss is the primary metric.
+We will also report the Brier score (mean squared prediction error) and reliability diagrams, comparing predicted probabilities with win frequencies in bins.
+Expected calibration error summarizes the bin-size-weighted absolute gaps~\citep{guo2017calibration}.
+We will evaluate all test targets and the 30--30 subset, using each tour's training-set rate as a constant benchmark.
+Comparing the no-history MLP with LR will assess the value of nonlinear score and strength effects.
+The residual model's comparison with the no-history MLP assesses the full history-based approach. Its comparison with the same frozen count MLP tests additional predictive value from the recurrent correction. Even with exact nesting, gains could reflect a better representation of counts or score, so they do not isolate point order or establish causation.
+We will use 1{,}000 paired whole-match bootstrap resamples with replacement for 95\% intervals~\citep{efron1993bootstrap}: every model will use the same sampled match IDs, and loss is total target loss divided by total target count, including repeated matches. For 30--30, both sums use only those targets. Intervals will be computed per seed; variation across the three training seeds will be reported separately.
+We will also report results by tour, draw, surface and player history.
+We will use input gradients $\partial\hat p_{t+1}/\partial e_k$ to explore local sensitivity without interpreting them as causal explanations.
+
+
+
+\section{Ethical considerations}
+\label{sec:ethics}
+
+\textbf{Data collection.}
+Public records identify players, so performance assessments can affect their reputations.
+An upstream archive states CC BY-NC-SA 4.0~\citep{sackmann2025archive}; we will check its applicability to the TennisVisuals snapshot before redistributing data.
+Motivated by the accuracy disparities in \citet{kovalchik2016goat}, we will compare next-point errors and calibration across history lengths, reporting group sizes and uncertainty.
+
+\textbf{Use and misuse.}
+Inaccurate betting forecasts could cause financial losses.
+A governing-body review highlights betting-related corruption at lower professional levels~\citep{irp2018integrity}. Integrity systems could misuse our forecasts to flag chance runs of lost service points as suspicious, harming a player's reputation and income.
+The report and repository will state that forecast probabilities must not be treated as evidence of wrongdoing.
+We will not release a betting interface.
+
+\section{Work division}
+\label{sec:work}
+
+\textbf{Roles.}
+\MA{} handles data and features; \MB{} the LSTM and training; \MC{} baselines and evaluation; and \MD{} the count control, subgroup analysis, ethics and editing. Each drafts their section; \MD{} combines them. Review pairs are \MA{}--\MB{} and \MC{}--\MD{}. Sam will share decoded data with both modeling leads in week one. Members will record scheduling conflicts in the group chat for partner coverage.
+
+\begin{table}[!ht]
+  \caption{Initial weekly tasks and estimated hours (h), through the final deadline of 8 December.}
+  \label{tab:work}
+  \centering
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Week & Sam (data) & Haozhe (LSTM) & Jingcheng (baselines, eval.) & Raymond (control, report) \\
+    \midrule
+    Nov 3--9   & Identity/time checks; priors (6\,h) & LSTM; overfit 100 matches (6\,h) & LR/MLP/count; metrics (6\,h) & Repository; controls (6\,h) \\
+    Nov 10--16 & Decoder tests (6\,h) & Training; curves (7\,h) & Tune baselines (6\,h) & Control training; errors (6\,h) \\
+    Nov 17--23 & Feature timing (6\,h) & Seeds; input gradients (6\,h) & Bootstrap; 30--30 (6\,h) & Tour/surface analysis (6\,h) \\
+    Nov 24--30 & Data section, README (6\,h) & Model section (5\,h) & Results, calibration (6\,h) & Discussion, ethics (6\,h) \\
+    Dec 1--8   & Repository cleanup (5\,h) & Revise model, figure (5\,h) & Revise results (5\,h) & Merge, edit, submit (5\,h) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\textbf{Schedule and hours.}
+Table~\ref{tab:work} assigns about 29 hours per member. We meet Tuesdays, 4:00--5:00~pm, and post Friday updates. Partners cover missed tasks; members make up the workload the following week. We review a draft on 28 November and email instructors by 1 December for a private repository. \MD{} submits the report and \texttt{github.txt} by 8 December.
+
+

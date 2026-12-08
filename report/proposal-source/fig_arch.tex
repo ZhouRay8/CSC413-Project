@@ -1,0 +1,62 @@
+% Architecture figure (original). Requires \usepackage{tikz,amsmath} and
+% \usetikzlibrary{arrows.meta}
+\begin{tikzpicture}[
+  font=\small,
+  >={Stealth[length=2.2mm]},
+  tok/.style={draw, rounded corners=2pt, fill=gray!10, minimum width=17mm, minimum height=10mm, align=center, inner sep=2pt},
+  cell/.style={draw, rounded corners=3pt, fill=blue!12, minimum width=15mm, minimum height=9mm, align=center, thick},
+  feat/.style={draw, rounded corners=2pt, fill=orange!14, minimum width=25mm, minimum height=10mm, align=center, inner sep=2pt},
+  op/.style={draw, rounded corners=3pt, fill=white, minimum height=8mm, align=center, inner sep=3pt},
+  outp/.style={align=center, inner sep=1pt},
+  lab/.style={font=\footnotesize, inner sep=1pt},
+]
+% ---------------- recurrent part ----------------
+\node[tok] (x1) at (0,0) {$x_1$: A serves,\\[-1pt]A wins};
+\node[tok] (x2) at (2.2,0) {$x_2$: A serves,\\[-1pt]B wins};
+\node at (3.65,0) {$\cdots$};
+\node[tok] (xt) at (5.1,0) {$x_t$: B serves,\\[-1pt]B wins};
+
+\node[cell] (c1) at (0,1.8) {LSTM};
+\node[cell] (c2) at (2.2,1.8) {LSTM};
+\node at (3.65,1.8) {$\cdots$};
+\node[cell] (ct) at (5.1,1.8) {LSTM};
+
+\foreach \i in {1,2,t} {
+  \draw[->] (x\i) -- node[lab, right] {embed} (c\i);
+}
+\node[lab] (h0) at (-1.35,1.8) {$h_0{=}\mathbf{0}$};
+\draw[->] (h0) -- (c1);
+\draw[->] (c1) -- node[lab, above] {$h_1$} (c2);
+\draw[->] (c2) -- (3.25,1.8);
+\draw[->] (4.05,1.8) -- (ct);
+
+% per-step predictions (one per point), drawn lighter
+\node[outp, text=gray!70!black] (p2) at (0,3.3) {$\hat p_2$};
+\node[outp, text=gray!70!black] (p3) at (2.2,3.3) {$\hat p_3$};
+\draw[->, gray] (c1) -- (p2);
+\draw[->, gray] (c2) -- (p3);
+
+% ---------------- prediction head for point t+1 ----------------
+\node[feat, minimum width=19mm] (s) at (7.1,0) {score\\[-1pt]$s_{t+1}$};
+\node[feat, minimum width=19mm] (z) at (9.15,0) {prior rates\\[-1pt]$z$};
+\node[feat, minimum width=19mm] (counts) at (11.2,0) {log-counts\\[-1pt]and $\operatorname{logit}q_t$};
+
+\node[op, minimum width=52mm] (cat) at (9.15,1.8) {frozen count MLP logit $g(v_t)$};
+\draw[->] (s) -- (s |- cat.south);
+\draw[->] (z) -- (z |- cat.south);
+\draw[->] (counts) -- (counts |- cat.south);
+
+\node[op, minimum width=52mm] (head) at (9.15,3.3) {add A/B residual $u_{t+1}^{\top}h_t$\\[-1pt]then sigmoid};
+\draw[->] (cat) -- (head);
+\draw[->, thick] (ct) -- (6.2,1.8) -- (6.2,3.3) -- node[lab, above, pos=0.1] {$h_t$} (head.west);
+\node[outp] (pt) at (9.15,4.45) {$\hat p_{t+1} = P(\text{server wins point } t{+}1)$};
+\draw[->] (head) -- (pt);
+
+% ---------------- baseline ----------------
+\node[op, dashed, minimum width=52mm] (lr) at (9.15,-1.75) {No-history: logistic regression or MLP\\[-1pt]on $[\,s_{t+1};\ z\,]$ only};
+\draw[->, dashed] (s) -- (s |- lr.north);
+\draw[->, dashed] (z) -- (z |- lr.north);
+
+% ---------------- control ----------------
+\node[op, dashed, align=left, anchor=west] at (-1.75,-1.75) {Order-free: LR or MLP on $v_t$.\\[-1pt]The fitted MLP is frozen as $g$\\[-1pt]when training the LSTM residual.};
+\end{tikzpicture}

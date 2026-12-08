@@ -1,0 +1,85 @@
+\section{Evaluation and results}
+\label{sec:results}
+
+\paragraph{Protocol.}
+Log loss metric is used as a primary one, since it corresponds to the objective to estimate probability for every point. All the models are evaluated on the same eligible points. Besides log loss, accuracy for 0.5 cutoff is given to show how probability shift affects the predicted winner. Evaluation includes all regular points and pre-point 30--30 subset. For the latter a single constant is fitted to the pooled 30--30 serving-point win rate within the training split, and the implied winner call is always the server. For the real-data comparison, for each point the average loss is computed for the three fitted seeds. After that, 2,000 paired bootstrap samples of whole matches with replacement are taken~\citep{efron1993bootstrap}. Every resample uses identical matches for two models and calculates the total difference of the pointwise losses divided by the resampled target count. The result is the measure of uncertainty across matches for the fitted checkpoints. Validation cohort is used for model selection and early stopping. The later Grand Slam test uses saved checkpoints. The original chronological test split is where the qualitative examples below are drawn from.
+
+\subsection{Results from real-world matches}
+
+\begin{table}[t]
+  \centering
+  \caption{Mean pointwise log loss over the three model seeds. The validation and external cohorts include 642,520 and 877,136 regular points respectively. Lower values are better.}
+  \label{tab:main-results}
+  \begin{tabular}{lrrrr}
+    \toprule
+    & \multicolumn{2}{c}{Validation} & \multicolumn{2}{c}{External Grand Slams} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+    Model & All regular & 30--30 & All regular & 30--30 \\
+    \midrule
+    Static MLP       & 0.669188 & 0.668700 & 0.662806 & 0.664946 \\
+    Count MLP        & 0.668693 & 0.668076 & 0.662280 & 0.664185 \\
+    LSTM residual    & 0.668684 & 0.668121 & 0.662264 & 0.664188 \\
+    Order-free residual & 0.668686 & 0.668138 & 0.662264 & 0.664190 \\
+    Transformer residual & 0.668684 & 0.668128 & 0.662260 & 0.664193 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:main-results} shows performance of five model variants on two validation targets and two external targets. Metrics considered are the log losses on all regular points in the validation, the log loss on the 30--30 subset in the validation, and the correspondent external log losses for all regular points and for the 30--30 subset. The models compared are Static MLP, Count MLP, LSTM residual, Order-free residual, and Transformer residual.
+
+\begin{table}[t]
+  \centering
+  \caption{Table~\ref{tab:paired} reports paired log-loss differences at the 30--30 subset, measured in units of $10^{-4}$, with 95\% match-bootstrap intervals. Negative values indicate lower log loss for the first model in the pair. Validation targets come from 4,389 contributing matches and external ones---from 4,881.}
+  \label{tab:paired}
+  \begin{tabular}{lrr}
+    \toprule
+    Comparison & Validation (33,818 points) & External (44,941 points) \\
+    \midrule
+    Count $-$ Static & $-6.23\;[-9.70,-2.70]$ & $-7.60\;[-10.83,-4.30]$ \\
+    LSTM $-$ Count & $+0.44\;[+0.08,+0.82]$ & $+0.03\;[-0.30,+0.36]$ \\
+    LSTM $-$ Order-free residual & $-0.17\;[-0.27,-0.07]$ & $-0.02\;[-0.11,+0.07]$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:main-results} suggests that the most consistent improvement is seen when moving from Static MLP to Count MLP. With this transition, log loss decreases by 0.000623 for validation cohort and 0.000760 for external test at 30--30 point type. Both confidence intervals compare in favor of Count MLP (Table~\ref{tab:paired}). Pooled training-rate baseline has a log loss of 0.672810 at this score, while Count MLP has 0.668076. The improvement in accuracy is seen in the increase from 60.072\% under always-server to 60.201\%, or about 44 more correct predictions in average per seeds. This improvement is limited, since there are many predicted server win chances above the classification threshold. Count MLP classifies the point as server win in 98.46\% cases.
+
+LSTM residual does not show much added predictive value in comparison with Count MLP on the 30--30 subset. Validation log loss is 0.000044 higher than in case of Count MLP. Compared to order-free residual of the similar size, the recurrent branch shows a validation log loss decrease by 0.000017. The corresponding external 30--30 log loss difference is around $-0.000002$, the confidence interval covering zero. On all regular external points, compared to Count MLP, LSTM has better log loss by about 0.000016 and is on par with order-free residual. Single-layer Transformer also shows a similar picture of small differences. The external accuracies for 30--30 points are 60.90\% under always-server classification rule, 60.96\% under Count MLP and 60.97\% under LSTM. This allows us to differentiate improvements over Count MLP from evidence that preserving point order helps.
+
+\paragraph{Score-path check.}
+We compare the number of adjacent pairs won by the same side within games to its null distribution assuming constant win probability in each game. The test assumes possible variation of probability for different games, conditioned on the known length of the game and winner. The null distribution uses 100,000 draws of legal point sequences, accounting for the game's stopping rule. Validation cohort has 541,155 adjacent pairs. Rate of same-winners exceed null expectations by 0.032 percentage points (p-value is 0.53). With the validation comparison within match and server at 30--30, the server's win probability is 1.74 percentage points lower after winning than after losing the previous point (95\% match-clustered confidence interval $[-2.92, -0.55]$). These sequences are corresponding to come-back from 15--30 and giving up 30--15 advantage. In another prediction experiment, we estimate, based on the training set, the serve-win probability for each of the six possible four-point sequences to 30--30 point. All six estimates favored the server, so the classifier made the same winner call as the always-server rule at all 33,818 validation points. Thus, the path association did not change the winner calls.
+
+\paragraph{Training data and objectives.}
+The same validation targets are used to see if training set size or target weights are behind the limited improvement. The Count MLP is fitted based on 25\%, 50\% and 100\% of training matches per each seed with the smaller sample being a part of the larger sample. Precomputed feature snapshot stays the same, while supervised training points change. The mean 30--30 log losses are 0.668253, 0.668200 and 0.668076, respectively. Using 100\% data compared to 25\% produces only approximately 6 additional correct predictions out of 33,818 points. Quadrupling the weight of 30--30 points in the training loss leads to log loss of 0.668071, with about 13 fewer correct predictions than the full data un-weighted fit. Fit on 30--30 points target alone yields 0.668459 log loss. In another ablation on 4,681 validation points with identified player priors, substitution of the priors with tour average priors has increased the log loss by 0.00122 on average, and the mean accuracy stayed the same. In this analysis, we manipulate with the existing inputs or the training objective but not see if richer player or shot information has bigger effect.
+
+\subsection{Sensitivity to planted order effects}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\linewidth]{simulation_effects.pdf}
+  \caption{LSTM minus comparison log loss under imposed sequential dependence. The simulations average over three model seeds on one generated dataset per condition. The plotted bounds are average of the endpoints of the per-seed match-bootstrap intervals. Oracle line compares log loss under the true generating probabilities with log loss after excluding the planted term. Validation and external results are the references for the scale.}
+  \label{fig:simulation}
+\end{figure}
+
+The metadata and priors for 24,175 training matches and 4,392 validation matches are kept. The new point outcomes are simulated under tennis scoring rules. Order-free part of the serve win logit is a logistic regression model fitted to 3,476,266 real regular training points, plus the draw of latent serve-strength for each match and server. Simulations add $\delta f_t$ to this logit, where $f_t$ is the outcome of the previous point or an exponentially weighted average of past outcomes, from the current server's perspective. A win is $+1$, a loss is $-1$. Long-term average uses the decay factor of 0.7. Parameter $\delta$ is stated in log-odds units. Around a baseline probability of 0.6, $\delta = 0.05$ means approximately 2.4 percentage points difference in serve-win probability after winning versus losing the previous point. The conditions include zero, positive and negative previous-point effects, as well as three different recent-form scenarios. The models Static MLP, Count MLP, LSTM and order-free residual are re-fitted using the same settings of the model training for three seeds. For each model seed, 1,000 match-bootstrap draws are used to perform paired comparisons.
+
+Figure~\ref{fig:simulation} shows that the procedure can identify a strong enough signal of the planted form. When $\delta = 0$, the 30--30 log-loss difference, LSTM minus order-free residual, is about $+0.000008$, and none of the intervals are entirely below zero. When $\delta = 0.025$, about 1.2 percentage points near $p = 0.6$, the difference in average is $-0.000037$, and none of the three intervals lies entirely below zero. For $\delta = 0.05$, the average difference is $-0.000272$, and the interval favor LSTM for all seeds. When $\delta = -0.10$, the difference in average is $-0.000936$, and for all seeds, the intervals favor LSTM. For the recent-form condition with $\delta = 0.10$, no 30--30 seed interval lies entirely below zero, while for $\delta = 0.20$ -- all three do. This is a sensitivity test to the specific data generation mechanisms. Each condition uses one generated training split and one generated validation split from a fixed data seed (2026), with three model initializations. Bootstrap intervals capture variation from resampling the generated validation matches.
+
+\begin{samepage}
+\subsection{Two archived test examples}
+
+Both examples use saved seed-0 LSTM on the same 2016 US Open final, Djokovic serving against Wawrinka at 30--30. At archive point 167, in set 3, game 4, the model assigns Djokovic win with 66.55\% probability, and Djokovic wins the point. At archive point 153, in set 3, game 2, the model assigns Djokovic a 68.25\% probability, but Wawrinka wins. The prediction is made with the prefix of match available before the point in question. These points yield the same winner call, but different outcomes. This illustrates the magnitude of estimates and distinction of a winner call and of a probability of one.
+\end{samepage}
+
+\section{Discussion and limitations}
+
+The original hypothesis is formulated as incremental prediction from point order after controlling the current score, player priors and counts within match. The real data results provide little support for a practically meaningful increment at 30--30. The improvement of Count MLP over Static MLP in both cohorts is consistent with earlier points carrying information about the current serve win chance even when their order is ignored. This comparison is related to the predictive value of the available history. Fatigue, tactics and pressure are not directly measured. Score-path comparison shows an association, while simulated experiments show learnability under imposed mechanisms.
+
+These results are limited by player coverage and cohort difference. External Grand Slams are a subset of events and refer to more recent professional tennis epoch. Priors are frozen at the training data cut-off. About 55\% of external matches use tour-average priors, as at least one player had no matching history in older records. Date-based availability rule serves as an approximation of when archived matches finished. Audit of the original test archive identified 17 malformed regular games across 11 matches, including six directly affected 30--30 points. The results of 30--30 point type reflect single tied score, and average values may hide variations of performance at venues, players or individual score paths. Subgroup analyses are exploratory, and their confidence intervals are not corrected for the multiple comparisons. External test reflects only one transfer scenario with fixed models and priors. Generated results include two functional forms and one generated dataset for each scenario. Additional input or alternative data generation mechanism will allow to test different signals.
+
+\paragraph{Ethics.}
+Public disclosure of player identities in the sport of tennis means that performance evaluation is relevant in the context of reputation. Poor predictions can cause losses when used as an input for gambling and weakly supported interpretations of abnormal sequence behavior can harm players. The known connections between betting and integrity issues in professional tennis highlight the importance of separating probabilistic prediction from misconduct evaluations~\citep{irp2018integrity}. This work reports uncertainty and evaluates predictions. The upstream archive documents its license~\citep{sackmann2025archive}. Verification of permissions to reproduce any particular mirrored dataset is recommended prior to any redistribution.
+
+\section{Conclusion}
+
+Across both real cohorts, cumulative point counts improve probability forecasts compared with the baseline without any in-match history. The constructed models for sequence produce only small changes relative to Count MLP and do not manage to consistently outperform in terms of predictive ability at the 30--30 state of the game. The experiment with planted effect shows that the LSTM model is able to use order information if there is enough signal in the generated artificial data sequence. On the whole, ordering of points added little predictive value for the real matches evaluated when score, player priors, and cumulative point counts were also used.

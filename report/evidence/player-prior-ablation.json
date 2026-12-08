@@ -1,0 +1,55 @@
+{
+  "matches": 523,
+  "points": 4681,
+  "always_server_correct": 2984,
+  "seeds": [
+    {
+      "individual": {
+        "correct": 2977,
+        "accuracy": 0.6359752189703055,
+        "log_loss": 0.6495823269520739
+      },
+      "tour_mean": {
+        "correct": 2979,
+        "accuracy": 0.6364024781029695,
+        "log_loss": 0.6509553393491453
+      }
+    },
+    {
+      "individual": {
+        "correct": 2973,
+        "accuracy": 0.6351207007049776,
+        "log_loss": 0.649808771460033
+      },
+      "tour_mean": {
+        "correct": 2973,
+        "accuracy": 0.6351207007049776,
+        "log_loss": 0.6508606418042435
+      }
+    },
+    {
+      "individual": {
+        "correct": 2975,
+        "accuracy": 0.6355479598376416,
+        "log_loss": 0.6497809220923869
+      },
+      "tour_mean": {
+        "correct": 2973,
+        "accuracy": 0.6351207007049776,
+        "log_loss": 0.651017063603202
+      }
+    }
+  ],
+  "means": {
+    "individual": {
+      "correct": 2975,
+      "accuracy": 0.6355479598376416,
+      "log_loss": 0.6497240068348312
+    },
+    "tour_mean": {
+      "correct": 2975,
+      "accuracy": 0.6355479598376416,
+      "log_loss": 0.6509443482521969
+    }
+  }
+}
