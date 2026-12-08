@@ -12,6 +12,8 @@ Why use the sequence model? Predictions use prefixes of length t ∈ {0, …, T 
 
 Evaluation. The models are evaluated on a later chronological validation split of the archive and on separate set of Grand Slam matches. We produce simulations of points both with and without sequential effect to see whether an order-aware model detects such signal. The comparison on real data evaluates predictive power of the model under certain inputs and evaluation protocol. It cannot clarify the cause of any observed association nor solve the general question about independence of tennis points.
 
+The project repository is https://github.com/ZhouRay8/CSC413-Project.
+
 2 Background and related work
 
 Tennis scoring system. Players alternate serves between regular games. Points' scoring happens according to 0, 15, 30, 40 scheme. To win a game, a player needs to gain at least four points and to be two points up. After the deuce (40–40) winning a point gives the player the advantage. Then he needs to win the next point to finish the game. The same two-point lead condition is valid in case of 30–30, but server and returner may have different probabilities to win a point. A game point on serve gives the server the chance to win the game with the following point, while break point does it for the returner. Set typically needs at least six games with a two-game advantage, or tiebreak with the equal score 6–6. In a tiebreak the first server serves once, then serving switches alternately in pairs. Formats vary depending on tournament and rounds [All England Lawn Tennis Club, 2019; Tennis Australia, 2016]. "ATP" is short for Association of Tennis Professionals and "WTA"—for Women's Tennis Association.
