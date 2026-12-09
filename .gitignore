@@ -1,0 +1,8 @@
+# Local datasets, experiment outputs and tools
+/data/
+/ai_reference/local/
+/.idea/
+/.codegraph/
+/.venv/
+__pycache__/
+*.py[cod]
